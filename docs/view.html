@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Presentation</title><link rel="icon" href="data:,">
+<style>body{background:#0B2530;color:#fff;font:18px sans-serif;display:grid;place-items:center;height:100vh;margin:0}a{color:#8CC7C4}</style></head><body><p id="m">Loading…</p>
+<script src="crypto.js"></script>
+<script>
+(async () => {
+  const id = new URLSearchParams(location.search).get('d') || '', saved = store.get();
+  let key; try { key = await privateKey(saved); } catch { return location.replace('./?next=' + encodeURIComponent(id) + location.hash); }
+  try { const html = await loadDeck(id, key); document.open(); document.write(html); document.close(); }
+  catch(e) { document.getElementById('m').innerHTML = 'This presentation could not be opened. <a href="./">All presentations</a>'; }
+})();
+</script></body></html>

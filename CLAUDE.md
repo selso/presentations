@@ -1,0 +1,11 @@
+# Adding a deck
+1. Never commit `private/`, PPTX files, passwords, or deck titles and content (also not in commit messages). The repository may be public.
+2. The user supplies a PPTX. Rebuild it by hand as semantic HTML; do not write a converter unless asked. Exact visual match is not required. Keep slide text and speaker notes unchanged and report inconsistencies to the user instead of fixing them.
+3. Create `private/<name>/` with:
+   - `slides.html`: one `<section class="s">` per slide, 1280 by 720. Reuse classes from `template/style.css`. Elements with `data-n="1"`, `"2"`, ... appear on successive clicks.
+   - `notes.json`: array of strings, one per slide.
+   - `meta.json`: `{"title", "date": "YYYY-MM-DD", "lang"}`. The script adds `id`.
+   - `deck.css` (optional): styles for this deck only.
+   Embed images as data URIs so the offline copy works.
+4. `node publish.mjs add private/<name>` (no password needed). Screenshot every slide and check for overflow, then commit and push.
+5. To edit a published deck, `get` it first (needs the password from the user), edit, then `add` again.

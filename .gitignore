@@ -1,0 +1,4 @@
+# Unencrypted decks and passwords must never be committed: the repository may be public.
+private/
+*.pptx
+.password

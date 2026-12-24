@@ -1,0 +1,70 @@
+const $=q=>document.querySelector(q), stage=$('.stage'), slides=[...stage.querySelectorAll('.s')], B=document.body;
+let cur=0, step=0, typed='', pv=null, idle, t0=null;
+const steps=i=>Math.max(0,...[...slides[i].querySelectorAll('[data-n]')].map(e=>+e.dataset.n));
+const setSteps=(el,n)=>el.querySelectorAll('[data-n]').forEach(e=>e.classList.toggle('in',+e.dataset.n<=n));
+function fit(){const k=Math.min(innerWidth/1280,innerHeight/720);stage.style.transform=`translate(${(innerWidth-1280*k)/2}px,${(innerHeight-720*k)/2}px) scale(${k})`}
+function show(i,n=0){
+  i=Math.max(0,Math.min(slides.length-1,i));
+  if(i!==cur){slides.forEach(s=>s.classList.remove('under','fade','on'));slides[cur].classList.add('under');slides[i].classList.add('fade')}
+  slides[i].classList.add('on'); cur=i; step=Math.min(n,steps(i)); setSteps(slides[i],step);
+  try{history.replaceState(null,'','#'+(i+1))}catch(e){}
+  presenter();
+}
+const next=()=>step<steps(cur)?show(cur,step+1):cur<slides.length-1&&show(cur+1);
+const prev=()=>step>0?show(cur,step-1):cur>0&&show(cur-1,99);
+function say(t){const m=$('#msg');m.textContent=t;m.style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>m.style.display='none',5000)}
+async function full(){
+  if(document.fullscreenElement)return document.exitFullscreen();
+  try{await document.documentElement.requestFullscreen();try{await navigator.wakeLock.request('screen')}catch(e){}}
+  catch(e){say('Full screen is blocked here. Open the file directly in a browser tab.')}
+}
+function overview(on=!B.classList.contains('over')){
+  const o=$('#over');B.classList.toggle('over',on);o.replaceChildren();if(!on)return;
+  slides.forEach((s,i)=>{const b=document.createElement('button');b.setAttribute('aria-label','Slide '+(i+1));b.className=i===cur?'cur':'';const c=s.cloneNode(true);c.className=c.className.replace(/\b(on|under|fade)\b/g,'');b.append(c);b.onclick=e=>{e.stopPropagation();overview(false);show(i)};o.append(b)});
+  o.children[cur].focus();
+}
+/* Presenter window: same page draws into it, so it works offline and needs no server. */
+function openPresenter(){
+  if(pv&&!pv.closed)return pv.focus();
+  pv=open('','presenter','width=1200,height=760');
+  if(!pv)return say('The browser blocked the presenter window. Allow pop-ups for this page.');
+  const d=pv.document;d.open();d.write(`<!doctype html><html ><meta charset="utf-8"><title>Presenter</title><style>${$('#css').textContent}
+  html,body{overflow:hidden;background:#101c21;color:#fff}body{display:grid;grid-template:auto 1fr/3fr 2fr;gap:18px;padding:18px;font:17px Carlito,Calibri,sans-serif}
+  .box{position:relative;overflow:hidden;aspect-ratio:16/9;background:#000;width:100%}.box .s{display:flex;width:1280px;height:720px;right:auto;bottom:auto;transform-origin:0 0;animation:none}
+  .box .s [data-n]{transition:none}#nt{overflow:auto;font-size:23px;line-height:1.45;max-width:70ch}#tm{font-size:44px;font-variant-numeric:tabular-nums}#side{align-self:end}
+  #side button{font:inherit;padding:8px 14px;margin:8px 6px 0 0;cursor:pointer}p.l{opacity:.7;margin-bottom:6px}</style>
+  <div><p class="l" id="pos"></p><div class="box" id="a"></div></div><div><p class="l">Next</p><div class="box" id="b"></div></div>
+  <div id="nt" tabindex="0"></div><div id="side"><div id="tm">00:00</div><p class="l" id="ck"></p><button id="p">Previous</button><button id="n">Next</button><button id="r">Reset timer</button></div>`);d.close();
+  d.getElementById('p').onclick=prev;d.getElementById('n').onclick=next;d.getElementById('r').onclick=()=>{t0=Date.now();tick()};
+  d.addEventListener('keydown',keys);pv.addEventListener('resize',presenter);t0=t0||Date.now();presenter();tick();
+}
+function presenter(){
+  if(!pv||pv.closed)return;const d=pv.document;
+  const draw=(id,i,n)=>{const h=d.getElementById(id);h.replaceChildren();if(i>=slides.length)return;const c=d.importNode(slides[i],true);c.classList.remove('fade','under');setSteps(c,n);c.style.transform=`scale(${h.clientWidth/1280})`;h.append(c)};
+  draw('a',cur,step);step<steps(cur)?draw('b',cur,step+1):draw('b',cur+1,0);
+  d.getElementById('pos').textContent=`Slide ${cur+1} / ${slides.length}`;
+  const n=d.getElementById('nt');if(n.dataset.i!=cur){n.textContent=NOTES[cur]||'';n.scrollTop=0;n.dataset.i=cur}
+}
+function tick(){if(!pv||pv.closed)return;const s=Math.floor((Date.now()-t0)/1000),z=x=>String(x).padStart(2,'0');pv.document.getElementById('tm').textContent=z(Math.floor(s/60))+':'+z(s%60);pv.document.getElementById('ck').textContent=new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}
+setInterval(tick,1000);
+function keys(e){
+  if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key,ov=B.classList.contains('over');
+  if(ov){if(k==='Escape'||k==='o'){overview(false);e.preventDefault()}return}
+  if(/^\d$/.test(k)){typed+=k;return}
+  if(k==='Enter'&&typed){show(typed-1);typed='';e.preventDefault();return}typed='';
+  if((k===' '||k==='Enter')&&e.target.closest&&e.target.closest('button'))return;
+  const m={ArrowRight:next,ArrowDown:next,PageDown:next,' ':next,Enter:next,ArrowLeft:prev,ArrowUp:prev,PageUp:prev,Backspace:prev,Home:()=>show(0),End:()=>show(slides.length-1),f:full,F5:full,o:overview,p:openPresenter,b:()=>B.classList.toggle('black'),'.':()=>B.classList.toggle('black')};
+  const f=m[k]||m[k.toLowerCase()];if(f){e.preventDefault();if(B.classList.contains('black')&&f!==m.b&&f!==m['.'])B.classList.remove('black');f===overview?overview():f()}
+}
+addEventListener('keydown',keys);addEventListener('resize',fit);
+addEventListener('hashchange',()=>{const n=parseInt(location.hash.slice(1));if(n&&n-1!==cur)show(n-1)});
+stage.addEventListener('click',e=>{if(String(getSelection()))return;e.clientX<innerWidth*.2?prev():next()});
+$('#black').onclick=()=>B.classList.remove('black');
+let tx=null;addEventListener('touchstart',e=>tx=e.touches.length===1?e.touches[0].clientX:null,{passive:true});
+addEventListener('touchend',e=>{if(tx===null||B.classList.contains('over'))return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>50)d<0?next():prev();tx=null});
+const wake=()=>{B.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>B.classList.add('idle'),2500)};
+['mousemove','touchstart'].forEach(x=>addEventListener(x,wake,{passive:true}));
+Object.entries({bp:prev,bn:next,bo:()=>overview(),bs:openPresenter,bf:full}).forEach(([i,f])=>$('#'+i).onclick=e=>{e.currentTarget.blur();f()});
+/* Hosted copies get a way back to the list; offline copies do not. */
+if(location.protocol!=='file:'){$('#bh').hidden=false;$('#bh').onclick=()=>location.href='./'}
+fit();wake();cur=Math.max(0,Math.min(slides.length-1,(parseInt(location.hash.slice(1))||1)-1));show(cur);
