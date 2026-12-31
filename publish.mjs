@@ -1,6 +1,7 @@
 // Usage (password is read from the DECK_PASSWORD variable, never from arguments):
 //   node publish.mjs init                 create the site key (once)
 //   node publish.mjs add private/<name>   build, encrypt and list a deck; no password needed
+//   node publish.mjs draft private/<name> build offline.html only, publish nothing
 //   node publish.mjs get <id> <folder>    decrypt a deck back to editable sources
 //   node publish.mjs remove <id>          take a deck off the site
 //   node publish.mjs password             change password (DECK_PASSWORD old, NEW_PASSWORD new)
@@ -33,8 +34,8 @@ const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function build(dir, meta){
   const fonts = [['Carlito','Regular',400,'normal'],['Carlito','Bold',700,'normal'],['Carlito','Italic',400,'italic'],['Caladea','Regular',400,'normal'],['Caladea','Bold',700,'normal']]
     .map(([f, s, w, i]) => `@font-face{font-family:${f};font-weight:${w};font-style:${i};src:url(data:font/woff2;base64,${b64(fs.readFileSync(at('docs/fonts', `${f}-${s}.woff2`)))})}`).join('\n');
-  const extra = path.join(dir, 'deck.css'), parts = {LANG:meta.lang, TITLE:esc(meta.title), CSS:fonts + read(at('template/style.css')) + (fs.existsSync(extra) ? '\n/*deck*/' + read(extra) : ''),
-    SLIDES:read(path.join(dir, 'slides.html')), NOTES:JSON.stringify(json(path.join(dir, 'notes.json'))).replace(/</g, '\\u003c'), PLAYER:read(at('template/player.js'))};
+  const extra = path.join(dir, 'deck.css'), js = path.join(dir, 'deck.js'), parts = {LANG:meta.lang, TITLE:esc(meta.title), CSS:fonts + read(at('template/style.css')) + (fs.existsSync(extra) ? '\n/*deck*/' + read(extra) : ''),
+    SLIDES:read(path.join(dir, 'slides.html')), NOTES:JSON.stringify(json(path.join(dir, 'notes.json'))).replace(/</g, '\\u003c'), PLAYER:(fs.existsSync(js) ? '/*deck.js*/' + read(js) + '/*end deck.js*/\n' : '') + read(at('template/player.js'))};
   return read(at('template/deck.html')).replace(/\{\{([A-Z]+)\}\}/g, (_, k) => parts[k]);
 }
 async function inspect(file){   // slide count and title-slide thumbnail
@@ -48,6 +49,7 @@ if(cmd === 'init'){
   const k = await C.generateKey({...RSA, modulusLength:3072, publicExponent:new Uint8Array([1, 0, 1])}, true, ['encrypt', 'decrypt']);
   await lock(await C.exportKey('pkcs8', k.privateKey), DECK_PASSWORD); fs.writeFileSync(PUB, b64(await C.exportKey('spki', k.publicKey)) + '\n');
 } else if(cmd === 'password') await lock(await unlock(DECK_PASSWORD), NEW_PASSWORD);
+else if(cmd === 'draft') fs.writeFileSync(path.join(a, 'offline.html'), build(a, json(path.join(a, 'meta.json'))));
 else if(cmd === 'add'){
   const mf = path.join(a, 'meta.json'), meta = json(mf);
   if(!meta.id){ meta.id = Buffer.from(rnd(5)).toString('hex'); save(mf, meta); }
@@ -63,5 +65,6 @@ else if(cmd === 'add'){
   fs.writeFileSync(path.join(b, 'slides.html'), html.match(/<main class="stage">\n([\s\S]*?)\n<\/main>/)[1]);
   fs.writeFileSync(path.join(b, 'notes.json'), html.match(/const NOTES=(\[.*\]);\n/)[1]);
   const css = html.match(/\n\/\*deck\*\/([\s\S]*?)<\/style>/); if(css) fs.writeFileSync(path.join(b, 'deck.css'), css[1]);
+  const js = html.match(/\/\*deck\.js\*\/([\s\S]*?)\/\*end deck\.js\*\//); if(js) fs.writeFileSync(path.join(b, 'deck.js'), js[1]);
 } else if(cmd === 'remove'){ const ix = json(INDEX); if(!ix[a]) throw new Error('No such deck'); delete ix[a]; save(INDEX, ix); fs.rmSync(at('docs/decks', a + '.bin')); }
-else console.log(read(import.meta.filename).split('\n').slice(0, 6).join('\n'));
+else console.log(read(import.meta.filename).split('\n').slice(0, 7).join('\n'));

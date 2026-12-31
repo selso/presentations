@@ -1,12 +1,27 @@
 const $=q=>document.querySelector(q), stage=$('.stage'), slides=[...stage.querySelectorAll('.s')], B=document.body;
 let cur=0, step=0, typed='', pv=null, idle, t0=null;
-const steps=i=>Math.max(0,...[...slides[i].querySelectorAll('[data-n]')].map(e=>+e.dataset.n));
-const setSteps=(el,n)=>el.querySelectorAll('[data-n]').forEach(e=>e.classList.toggle('in',+e.dataset.n<=n));
+const steps=i=>Math.max(+slides[i].dataset.steps||0,...[...slides[i].querySelectorAll('[data-n]')].map(e=>+e.dataset.n));
+/* Live figures: a deck may define FIG[name]={states:[{...}],draw(section,state),init?(section)} and mark a slide data-fig="name".
+   Each click step has one fixed state, so clones (presenter, overview, print) need no animation. */
+const figs=typeof FIG==='undefined'?{}:FIG, calm=matchMedia('(prefers-reduced-motion:reduce)');
+function setSteps(el,n,anim){
+  el.dataset.step=n;
+  el.querySelectorAll('[data-n]').forEach(e=>e.classList.toggle('in',+e.dataset.n<=n));
+  const F=figs[el.dataset.fig];if(!F)return;
+  const to=F.states[Math.min(n,F.states.length-1)],from=el._s;cancelAnimationFrame(el._r);
+  if(!anim||!from||calm.matches){el._s={...to};return F.draw(el,el._s,n)}
+  const t0=performance.now(),run=t=>{const p=Math.min(1,Math.max(0,(t-t0)/800)),e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
+    el._s=Object.fromEntries(Object.entries(to).map(([k,v])=>[k,typeof v==='number'?(from[k]??v)+(v-(from[k]??v))*e:v]));F.draw(el,el._s,n);if(p<1)el._r=requestAnimationFrame(run)};
+  el._r=requestAnimationFrame(run);
+}
+/* Used while dragging: draws a state that belongs to no step and mirrors it in the presenter window. */
+function freeState(el,s){cancelAnimationFrame(el._r);Object.assign(el._s,s);figs[el.dataset.fig].draw(el,el._s,step);
+  const m=pv&&!pv.closed&&pv.document.querySelector('#a .s');if(m)figs[el.dataset.fig].draw(m,el._s,step)}
 function fit(){const k=Math.min(innerWidth/1280,innerHeight/720);stage.style.transform=`translate(${(innerWidth-1280*k)/2}px,${(innerHeight-720*k)/2}px) scale(${k})`}
 function show(i,n=0){
   i=Math.max(0,Math.min(slides.length-1,i));
   if(i!==cur){slides.forEach(s=>s.classList.remove('under','fade','on'));slides[cur].classList.add('under');slides[i].classList.add('fade')}
-  slides[i].classList.add('on'); cur=i; step=Math.min(n,steps(i)); setSteps(slides[i],step);
+  const same=i===cur; slides[i].classList.add('on'); cur=i; step=Math.min(n,steps(i)); setSteps(slides[i],step,same);
   try{history.replaceState(null,'','#'+(i+1))}catch(e){}
   presenter();
 }
@@ -20,7 +35,7 @@ async function full(){
 }
 function overview(on=!B.classList.contains('over')){
   const o=$('#over');B.classList.toggle('over',on);o.replaceChildren();if(!on)return;
-  slides.forEach((s,i)=>{const b=document.createElement('button');b.setAttribute('aria-label','Slide '+(i+1));b.className=i===cur?'cur':'';const c=s.cloneNode(true);c.className=c.className.replace(/\b(on|under|fade)\b/g,'');b.append(c);b.onclick=e=>{e.stopPropagation();overview(false);show(i)};o.append(b)});
+  slides.forEach((s,i)=>{const b=document.createElement('button');b.setAttribute('aria-label','Slide '+(i+1));b.className=i===cur?'cur':'';const c=s.cloneNode(true);c.className=c.className.replace(/\b(on|under|fade)\b/g,'');setSteps(c,steps(i));b.append(c);b.onclick=e=>{e.stopPropagation();overview(false);show(i)};o.append(b)});
   o.children[cur].focus();
 }
 /* Presenter window: same page draws into it, so it works offline and needs no server. */
@@ -31,7 +46,7 @@ function openPresenter(){
   const d=pv.document;d.open();d.write(`<!doctype html><html ><meta charset="utf-8"><title>Presenter</title><style>${$('#css').textContent}
   html,body{overflow:hidden;background:#101c21;color:#fff}body{display:grid;grid-template:auto 1fr/3fr 2fr;gap:18px;padding:18px;font:17px Carlito,Calibri,sans-serif}
   .box{position:relative;overflow:hidden;aspect-ratio:16/9;background:#000;width:100%}.box .s{display:flex;width:1280px;height:720px;right:auto;bottom:auto;transform-origin:0 0;animation:none}
-  .box .s [data-n]{transition:none}#nt{overflow:auto;font-size:23px;line-height:1.45;max-width:70ch}#tm{font-size:44px;font-variant-numeric:tabular-nums}#side{align-self:end}
+  .box .s [data-n]{transition:none}#nt{overflow:auto;font-size:23px;line-height:1.45;max-width:70ch;white-space:pre-line}#tm{font-size:44px;font-variant-numeric:tabular-nums}#side{align-self:end}
   #side button{font:inherit;padding:8px 14px;margin:8px 6px 0 0;cursor:pointer}p.l{opacity:.7;margin-bottom:6px}</style>
   <div><p class="l" id="pos"></p><div class="box" id="a"></div></div><div><p class="l">Next</p><div class="box" id="b"></div></div>
   <div id="nt" tabindex="0"></div><div id="side"><div id="tm">00:00</div><p class="l" id="ck"></p><button id="p">Previous</button><button id="n">Next</button><button id="r">Reset timer</button></div>`);d.close();
@@ -58,13 +73,15 @@ function keys(e){
 }
 addEventListener('keydown',keys);addEventListener('resize',fit);
 addEventListener('hashchange',()=>{const n=parseInt(location.hash.slice(1));if(n&&n-1!==cur)show(n-1)});
-stage.addEventListener('click',e=>{if(String(getSelection()))return;e.clientX<innerWidth*.2?prev():next()});
+stage.addEventListener('click',e=>{if(String(getSelection())||e.target.closest('button,[data-drag]'))return;e.clientX<innerWidth*.2?prev():next()});
 $('#black').onclick=()=>B.classList.remove('black');
-let tx=null;addEventListener('touchstart',e=>tx=e.touches.length===1?e.touches[0].clientX:null,{passive:true});
+let tx=null;addEventListener('touchstart',e=>tx=e.touches.length===1&&!e.target.closest('[data-drag]')?e.touches[0].clientX:null,{passive:true});
 addEventListener('touchend',e=>{if(tx===null||B.classList.contains('over'))return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>50)d<0?next():prev();tx=null});
 const wake=()=>{B.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>B.classList.add('idle'),2500)};
 ['mousemove','touchstart'].forEach(x=>addEventListener(x,wake,{passive:true}));
 Object.entries({bp:prev,bn:next,bo:()=>overview(),bs:openPresenter,bf:full}).forEach(([i,f])=>$('#'+i).onclick=e=>{e.currentTarget.blur();f()});
 /* Hosted copies get a way back to the list; offline copies do not. */
 if(location.protocol!=='file:'){$('#bh').hidden=false;$('#bh').onclick=()=>location.href='./'}
+slides.forEach(s=>figs[s.dataset.fig]?.init?.(s));
+addEventListener('beforeprint',()=>slides.forEach((s,i)=>setSteps(s,steps(i))));addEventListener('afterprint',()=>show(cur,step));
 fit();wake();cur=Math.max(0,Math.min(slides.length-1,(parseInt(location.hash.slice(1))||1)-1));show(cur);

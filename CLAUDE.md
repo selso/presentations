@@ -6,6 +6,7 @@
    - `notes.json`: array of strings, one per slide.
    - `meta.json`: `{"title", "date": "YYYY-MM-DD", "lang"}`. The script adds `id`.
    - `deck.css` (optional): styles for this deck only.
+   - `deck.js` (optional): `const FIG={name:{states,draw,init}}` for slides marked `data-fig="name" data-steps="n"`. See the comment in `template/player.js`. Every state must be reachable by clicks, and `draw` must work on clones, so use no ids.
    Embed images as data URIs so the offline copy works.
 4. `node publish.mjs add private/<name>` (no password needed). Screenshot every slide and check for overflow, then commit and push.
 5. To edit a published deck, `get` it first (needs the password from the user), edit, then `add` again.
