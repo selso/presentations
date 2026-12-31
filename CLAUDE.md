@@ -13,3 +13,7 @@
 
 # Film-style decks
 The user prefers continuous animated chapters, driven only by forward and back clicks, over text slides. A figure may define `play(section, step, direction)` and `finish()`: a click during a scene completes it, the next click advances, and back returns to the previous resting state. `notes.json` then holds one array per section with one script passage per click. Chapters share one drawn world so cuts match. Label illustrative numbers as such, and keep drafts out of `docs/` until approved.
+- Look: bright flat motion graphics (saturated gradients, bold rounded type, colour wipes between chapters), few words on screen.
+- Narration: strictly academic. Use the sentences of the user's own speaker notes; edit only references to slides or instructions to the speaker, and list the edits. Never write casual scene-setting lines.
+- Check that every counted number rests on its exact target value, and show estimates with their confidence intervals.
+- Wrap deck scripts in a function so names cannot clash with the player or the sign-in page.

@@ -60,6 +60,9 @@ td{border-bottom:1px solid var(--rule)}td+td{text-align:center;width:112px;borde
 #bar{position:fixed;right:16px;bottom:14px;z-index:20;display:flex;gap:2px;background:#0B2530e6;border:1px solid #2B5563;border-radius:8px;padding:4px;transition:opacity .3s;font:15px Carlito,Calibri,sans-serif}
 #bar button{background:none;border:0;color:#fff;font:inherit;padding:8px 12px;border-radius:5px;cursor:pointer}#bar button:hover,#bar button:focus-visible{background:#1F6F78;outline:0}
 body.idle #bar{opacity:0;pointer-events:none}body.idle{cursor:none}
+#nb{display:none;position:fixed;left:0;right:0;bottom:0;height:27vh;overflow:auto;z-index:18;background:#0B1720;color:#fff;border-top:1px solid #2B5563;padding:18px max(24px,calc(50vw - 640px)) 24px;font:26px/1.4 Carlito,Calibri,sans-serif}
+#nb .now{white-space:pre-line;max-width:80ch}#nb .then{opacity:.6;font-size:.75em;margin-top:12px;max-width:100ch}
+body.notes #nb{display:block}
 #black{position:fixed;inset:0;background:#000;z-index:15;display:none}body.black #black{display:block}
 #msg{position:fixed;left:50%;top:24px;transform:translateX(-50%);z-index:30;background:#fff;color:#12303B;padding:12px 18px;border-radius:8px;font:17px Carlito,Calibri,sans-serif;display:none}
 #over{position:fixed;inset:0;z-index:25;background:#06161d;overflow:auto;display:none;padding:28px;grid-template-columns:repeat(auto-fill,300px);gap:20px;justify-content:center;align-content:start}
@@ -68,4 +71,4 @@ body.over #over{display:grid}body.over{cursor:auto}
 #over .s{display:flex;width:1280px;height:720px;transform:scale(.234375);transform-origin:0 0;pointer-events:none}
 #over [data-n]{opacity:1}
 @media (prefers-reduced-motion:reduce){.s.fade{animation:none}.s [data-n]{transition:none}}
-@media print{@page{size:1280px 720px;margin:0}html,body{height:auto;overflow:visible}#bar,#over,#black,#msg{display:none!important}.stage{position:static;transform:none!important;height:auto;overflow:visible}.s{display:flex!important;position:relative;height:720px;break-after:page;-webkit-print-color-adjust:exact;print-color-adjust:exact}.s [data-n]{opacity:1}}
+@media print{@page{size:1280px 720px;margin:0}html,body{height:auto;overflow:visible}#bar,#over,#black,#msg,#nb{display:none!important}.stage{position:static;transform:none!important;height:auto;overflow:visible}.s{display:flex!important;position:relative;height:720px;break-after:page;-webkit-print-color-adjust:exact;print-color-adjust:exact}.s [data-n]{opacity:1}}

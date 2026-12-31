@@ -17,13 +17,19 @@ function setSteps(el,n,anim){
 /* Used while dragging: draws a state that belongs to no step and mirrors it in the presenter window. */
 function freeState(el,s){cancelAnimationFrame(el._r);Object.assign(el._s,s);figs[el.dataset.fig].draw(el,el._s,step);
   const m=pv&&!pv.closed&&pv.document.querySelector('#a .s');if(m)figs[el.dataset.fig].draw(m,el._s,step)}
-function fit(){const k=Math.min(innerWidth/1280,innerHeight/720);stage.style.transform=`translate(${(innerWidth-1280*k)/2}px,${(innerHeight-720*k)/2}px) scale(${k})`}
+/* The notes panel shares the window with the slide: the slide shrinks to the space above it. */
+function fit(){const h=innerHeight-(B.classList.contains('notes')?$('#nb').offsetHeight:0),k=Math.min(innerWidth/1280,h/720);stage.style.transform=`translate(${(innerWidth-1280*k)/2}px,${(h-720*k)/2}px) scale(${k})`}
+const noteAt=(i,n)=>{const T=NOTES[i];return Array.isArray(T)?T[n]||'':n?'':T||''};
+const nextNote=()=>Array.isArray(NOTES[cur])?noteAt(cur,step+1)||noteAt(cur+1,0):'';
+function notes(){const b=$('#nb');b.querySelector('.now').textContent=Array.isArray(NOTES[cur])?noteAt(cur,step):NOTES[cur]||'';const x=nextNote();b.querySelector('.then').textContent=x&&'Next: '+x;b.scrollTop=0}
+function toggleNotes(){B.classList.toggle('notes');notes();fit()}
+let nz=26;const zoom=d=>{nz=Math.min(48,Math.max(16,nz+d));$('#nb').style.fontSize=nz+'px'};
 function show(i,n=0){
   i=Math.max(0,Math.min(slides.length-1,i));
   if(i!==cur){slides.forEach(s=>s.classList.remove('under','fade','on'));slides[cur].classList.add('under');slides[i].classList.add('fade')}
   const same=i===cur; slides[i].classList.add('on'); cur=i; step=Math.min(n,steps(i)); setSteps(slides[i],step,same);
   try{history.replaceState(null,'','#'+(i+1))}catch(e){}
-  presenter();
+  notes();presenter();
 }
 /* A film figure (play, finish) runs its own scenes: a click during a scene completes it instead of advancing. */
 let nav=0;
@@ -62,9 +68,9 @@ function presenter(){
   const draw=(id,i,n)=>{const h=d.getElementById(id);h.replaceChildren();if(i>=slides.length)return;const c=d.importNode(slides[i],true);c.classList.remove('fade','under');setSteps(c,n);c.style.transform=`scale(${h.clientWidth/1280})`;h.append(c)};
   draw('a',cur,step);step<steps(cur)?draw('b',cur,step+1):draw('b',cur+1,0);
   d.getElementById('pos').textContent=`Slide ${cur+1} / ${slides.length}`;
-  const n=d.getElementById('nt'),T=NOTES[cur],at=Array.isArray(T)?cur+'.'+step:''+cur;
-  if(n.dataset.i!==at){n.dataset.i=at;n.scrollTop=0;n.textContent=Array.isArray(T)?T[step]||'':T||'';
-    if(Array.isArray(T)){const l=T[step+1]||(Array.isArray(NOTES[cur+1])?NOTES[cur+1][0]:''),p=d.createElement('p');p.style.cssText='opacity:.6;margin-top:18px;font-size:.8em';p.textContent=l&&'Next: '+l;n.append(p)}}
+  const n=d.getElementById('nt'),film=Array.isArray(NOTES[cur]),at=film?cur+'.'+step:''+cur;
+  if(n.dataset.i!==at){n.dataset.i=at;n.scrollTop=0;n.textContent=film?noteAt(cur,step):NOTES[cur]||'';const x=nextNote();
+    if(x){const p=d.createElement('p');p.style.cssText='opacity:.6;margin-top:18px;font-size:.8em';p.textContent='Next: '+x;n.append(p)}}
 }
 function tick(){if(!pv||pv.closed)return;const s=Math.floor((Date.now()-t0)/1000),z=x=>String(x).padStart(2,'0');pv.document.getElementById('tm').textContent=z(Math.floor(s/60))+':'+z(s%60);pv.document.getElementById('ck').textContent=new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}
 setInterval(tick,1000);
@@ -74,7 +80,7 @@ function keys(e){
   if(/^\d$/.test(k)){typed+=k;return}
   if(k==='Enter'&&typed){show(typed-1);typed='';e.preventDefault();return}typed='';
   if((k===' '||k==='Enter')&&e.target.closest&&e.target.closest('button'))return;
-  const m={ArrowRight:next,ArrowDown:next,PageDown:next,' ':next,Enter:next,ArrowLeft:prev,ArrowUp:prev,PageUp:prev,Backspace:prev,Home:()=>show(0),End:()=>show(slides.length-1),f:full,F5:full,o:overview,p:openPresenter,b:()=>B.classList.toggle('black'),'.':()=>B.classList.toggle('black')};
+  const m={ArrowRight:next,ArrowDown:next,PageDown:next,' ':next,Enter:next,ArrowLeft:prev,ArrowUp:prev,PageUp:prev,Backspace:prev,Home:()=>show(0),End:()=>show(slides.length-1),f:full,F5:full,o:overview,p:openPresenter,n:toggleNotes,'+':()=>zoom(2),'-':()=>zoom(-2),b:()=>B.classList.toggle('black'),'.':()=>B.classList.toggle('black')};
   const f=m[k]||m[k.toLowerCase()];if(f){e.preventDefault();if(B.classList.contains('black')&&f!==m.b&&f!==m['.'])B.classList.remove('black');f===overview?overview():f()}
 }
 addEventListener('keydown',keys);addEventListener('resize',fit);
@@ -85,7 +91,7 @@ let tx=null;addEventListener('touchstart',e=>tx=e.touches.length===1&&!e.target.
 addEventListener('touchend',e=>{if(tx===null||B.classList.contains('over'))return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>50)d<0?next():prev();tx=null});
 const wake=()=>{B.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>B.classList.add('idle'),2500)};
 ['mousemove','touchstart'].forEach(x=>addEventListener(x,wake,{passive:true}));
-Object.entries({bp:prev,bn:next,bo:()=>overview(),bs:openPresenter,bf:full}).forEach(([i,f])=>$('#'+i).onclick=e=>{e.currentTarget.blur();f()});
+Object.entries({bp:prev,bn:next,bo:()=>overview(),bt:toggleNotes,bs:openPresenter,bf:full}).forEach(([i,f])=>$('#'+i).onclick=e=>{e.currentTarget.blur();f()});
 /* Hosted copies get a way back to the list; offline copies do not. */
 if(location.protocol!=='file:'){$('#bh').hidden=false;$('#bh').onclick=()=>location.href='./'}
 slides.forEach(s=>figs[s.dataset.fig]?.init?.(s));
