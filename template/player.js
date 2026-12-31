@@ -7,7 +7,7 @@ const figs=typeof FIG==='undefined'?{}:FIG, calm=matchMedia('(prefers-reduced-mo
 function setSteps(el,n,anim){
   el.dataset.step=n;
   el.querySelectorAll('[data-n]').forEach(e=>e.classList.toggle('in',+e.dataset.n<=n));
-  const F=figs[el.dataset.fig];if(!F)return;
+  const F=figs[el.dataset.fig];if(!F)return;if(F.play)return F.play(el,n,el===slides[cur]?nav:0);
   const to=F.states[Math.min(n,F.states.length-1)],from=el._s;cancelAnimationFrame(el._r);
   if(!anim||!from||calm.matches){el._s={...to};return F.draw(el,el._s,n)}
   const t0=performance.now(),run=t=>{const p=Math.min(1,Math.max(0,(t-t0)/800)),e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
@@ -25,8 +25,12 @@ function show(i,n=0){
   try{history.replaceState(null,'','#'+(i+1))}catch(e){}
   presenter();
 }
-const next=()=>step<steps(cur)?show(cur,step+1):cur<slides.length-1&&show(cur+1);
-const prev=()=>step>0?show(cur,step-1):cur>0&&show(cur-1,99);
+/* A film figure (play, finish) runs its own scenes: a click during a scene completes it instead of advancing. */
+let nav=0;
+const go=(d,f)=>{nav=d;f();nav=0};
+const next=()=>figs[slides[cur].dataset.fig]?.finish?.()||go(1,fwd), prev=()=>go(-1,back);
+const fwd=()=>step<steps(cur)?show(cur,step+1):cur<slides.length-1&&show(cur+1);
+const back=()=>step>0?show(cur,step-1):cur>0&&show(cur-1,99);
 function say(t){const m=$('#msg');m.textContent=t;m.style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>m.style.display='none',5000)}
 async function full(){
   if(document.fullscreenElement)return document.exitFullscreen();
@@ -51,14 +55,16 @@ function openPresenter(){
   <div><p class="l" id="pos"></p><div class="box" id="a"></div></div><div><p class="l">Next</p><div class="box" id="b"></div></div>
   <div id="nt" tabindex="0"></div><div id="side"><div id="tm">00:00</div><p class="l" id="ck"></p><button id="p">Previous</button><button id="n">Next</button><button id="r">Reset timer</button></div>`);d.close();
   d.getElementById('p').onclick=prev;d.getElementById('n').onclick=next;d.getElementById('r').onclick=()=>{t0=Date.now();tick()};
-  d.addEventListener('keydown',keys);pv.addEventListener('resize',presenter);t0=t0||Date.now();presenter();tick();
+  d.addEventListener('keydown',keys);pv.addEventListener('resize',presenter);t0=t0||Date.now();presenter();tick();d.fonts.ready.then(presenter);
 }
 function presenter(){
   if(!pv||pv.closed)return;const d=pv.document;
   const draw=(id,i,n)=>{const h=d.getElementById(id);h.replaceChildren();if(i>=slides.length)return;const c=d.importNode(slides[i],true);c.classList.remove('fade','under');setSteps(c,n);c.style.transform=`scale(${h.clientWidth/1280})`;h.append(c)};
   draw('a',cur,step);step<steps(cur)?draw('b',cur,step+1):draw('b',cur+1,0);
   d.getElementById('pos').textContent=`Slide ${cur+1} / ${slides.length}`;
-  const n=d.getElementById('nt');if(n.dataset.i!=cur){n.textContent=NOTES[cur]||'';n.scrollTop=0;n.dataset.i=cur}
+  const n=d.getElementById('nt'),T=NOTES[cur],at=Array.isArray(T)?cur+'.'+step:''+cur;
+  if(n.dataset.i!==at){n.dataset.i=at;n.scrollTop=0;n.textContent=Array.isArray(T)?T[step]||'':T||'';
+    if(Array.isArray(T)){const l=T[step+1]||(Array.isArray(NOTES[cur+1])?NOTES[cur+1][0]:''),p=d.createElement('p');p.style.cssText='opacity:.6;margin-top:18px;font-size:.8em';p.textContent=l&&'Next: '+l;n.append(p)}}
 }
 function tick(){if(!pv||pv.closed)return;const s=Math.floor((Date.now()-t0)/1000),z=x=>String(x).padStart(2,'0');pv.document.getElementById('tm').textContent=z(Math.floor(s/60))+':'+z(s%60);pv.document.getElementById('ck').textContent=new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}
 setInterval(tick,1000);

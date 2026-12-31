@@ -10,3 +10,6 @@
    Embed images as data URIs so the offline copy works.
 4. `node publish.mjs add private/<name>` (no password needed). Screenshot every slide and check for overflow, then commit and push.
 5. To edit a published deck, `get` it first (needs the password from the user), edit, then `add` again.
+
+# Film-style decks
+The user prefers continuous animated chapters, driven only by forward and back clicks, over text slides. A figure may define `play(section, step, direction)` and `finish()`: a click during a scene completes it, the next click advances, and back returns to the previous resting state. `notes.json` then holds one array per section with one script passage per click. Chapters share one drawn world so cuts match. Label illustrative numbers as such, and keep drafts out of `docs/` until approved.
